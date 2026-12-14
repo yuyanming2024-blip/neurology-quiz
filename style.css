@@ -74,7 +74,9 @@ html[data-theme=custom]{color-scheme:light;--bg:hsl(var(--custom-hue,213) var(--
 .mix-head strong{font-size:1.02rem}.mix-head .mix-actions{display:flex;gap:7px;flex-wrap:wrap}
 .mix-tip{font-size:.82rem;line-height:1.75;color:var(--muted);border-left:3px solid var(--accent);padding:7px 11px;background:var(--surface);border-radius:5px 9px 9px 5px}
 #mix-search{width:100%;border-radius:11px;background:var(--surface)}
-.mix-scroll{max-height:570px;overflow:auto;border-radius:12px;display:grid;gap:8px;overscroll-behavior:contain;padding:1px}
+/* Natural-height chapters ensure the scroll viewport contains all expanded controls. */
+.mix-scroll{max-height:min(570px,65dvh);overflow-x:hidden;overflow-y:auto;border-radius:12px;display:block;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:1px 4px 1px 1px;scrollbar-gutter:stable}
+.mix-scroll>.mix-volume+.mix-volume{margin-top:8px}
 .mix-volume{border:1px solid var(--line);background:var(--surface);border-radius:12px;overflow:hidden}
 .mix-volume>summary,.mix-chapter>summary{list-style:none;display:flex;align-items:center;gap:9px;justify-content:space-between;cursor:pointer;padding:11px 13px;font-weight:720;line-height:1.45}
 .mix-volume>summary::-webkit-details-marker,.mix-chapter>summary::-webkit-details-marker{display:none}
@@ -96,7 +98,7 @@ html[data-theme=custom]{color-scheme:light;--bg:hsl(var(--custom-hue,213) var(--
 .mix-foot{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .mix-foot strong{font-size:1.06rem;color:var(--accent)}
 .mix-chapter[hidden],.mix-volume[hidden]{display:none!important}
-@media(max-width:760px){.mix-picker{padding:10px}.mix-scroll{max-height:64vh}.mix-volume>summary,.mix-chapter>summary{align-items:flex-start}.mix-type-chip{min-height:39px}.mix-head .mix-actions{width:100%}.mix-head .mix-actions button{flex:1}}
+@media(max-width:760px){.mix-picker{padding:10px}.mix-scroll{max-height:min(64dvh,570px);scrollbar-gutter:auto}.mix-volume>summary,.mix-chapter>summary{align-items:flex-start}.mix-type-chip{min-height:39px}.mix-head .mix-actions{width:100%}.mix-head .mix-actions button{flex:1}}
 
 
 /* Ambient Prism Aurora: layered atmospheric ribbons, not a moving flat gradient. */
