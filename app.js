@@ -104,15 +104,24 @@ function mixCurrent(){return new Set(Array.isArray(state.mixSelection)?state.mix
 function saveMixSelection(keys){const found=[...new Set(keys)].filter(k=>mixLeafMap.has(k));state.mixSelection=found.length===mixAllKeys.length?null:found;state.mixFilterInitialized=true;persist();}
 function mixSelectedCount(){const keys=mixCurrent();let count=0;for(const k of keys)count+=mixLeafMap.get(k)?.length||0;return count;}
 function mixSectionTypes(s){return TYPES.filter(t=>mixLeafMap.has(mixKey(s.volume,s.chapter,s.id,t)));}
+function chapterTypeOptions(v,c,secs){return TYPES.map(t=>({type:t,count:secs.reduce((n,s)=>n+(mixLeafMap.get(mixKey(v,c.name,s.id,t))?.length||0),0)})).filter(o=>o.count>0);}
+function mixGroupLeaves(input){
+ const level=input.dataset.level;
+ const scope=input.closest(level==='volume'?'.mix-volume':(level==='chapter'||level==='chapter-type')?'.mix-chapter':'.mix-section');
+ if(!scope)return [];
+ const found=[...scope.querySelectorAll('.mix-leaf')];
+ return level==='chapter-type'?found.filter(x=>x.value.endsWith('§'+input.dataset.type)):found;
+}
 function mixPickerHTML(){
  const volumes=VOLUMES.map((v,vi)=>{
   const chapters=chaptersFor(v);
   return `<details class="mix-volume" ${vi===0?'open':''}><summary><strong>${esc(v)}</strong><span class="pill">${chapters.reduce((n,c)=>n+c.count,0)} 题 · ${chapters.length} 章</span></summary>
    <div class="mix-volume-body"><label class="mix-select-row"><input type="checkbox" class="mix-group" data-level="volume">选取该类别全部章节、小节和题型</label>
    ${chapters.map(c=>{
-    const secs=mixSections.filter(s=>s.volume===v&&s.chapter===c.name),qkey=(v+' '+c.name).toLowerCase();
-    return `<details class="mix-chapter" data-search="${esc(qkey)}"><summary><span>${esc(c.name)}</span><span class="pill">${c.count} 题 · ${secs.length} 小节</span></summary>
+    const secs=mixSections.filter(s=>s.volume===v&&s.chapter===c.name),qkey=(v+' '+c.name).toLowerCase(),chapterTypes=chapterTypeOptions(v,c,secs);
+    return `<details class="mix-chapter" data-search="${esc(qkey)}"><summary><span class="mix-chapter-title">${esc(c.name)}<small class="mix-chapter-summary-types">${chapterTypes.map(o=>`${esc(o.type)} ${o.count}`).join(' · ')}</small></span><span class="pill">${c.count} 题 · ${secs.length} 小节</span></summary>
      <div class="mix-chapter-body"><label class="mix-select-row"><input type="checkbox" class="mix-group" data-level="chapter">整章 · 全部小节与题型</label>
+     <div class="mix-chapter-type-block"><div class="mix-type-block-title">本章题型 · 可同时勾选多个，自动包含本章对应的所有练习小节</div><div class="mix-type-chips">${chapterTypes.map(o=>`<label class="mix-type-chip mix-chapter-type-chip"><input type="checkbox" class="mix-group" data-level="chapter-type" data-type="${esc(o.type)}"><span>${esc(TYPE_NAMES[o.type]||o.type)}</span><small>${o.count} 题</small></label>`).join('')}</div></div>
      ${secs.map(s=>`<div class="mix-section"><div class="mix-section-top"><label><input type="checkbox" class="mix-group" data-level="section">${esc(s.name)}</label><small>${s.count} 题</small></div>
      <div class="mix-type-chips">${mixSectionTypes(s).map(t=>{const key=mixKey(v,c.name,s.id,t);return `<label class="mix-type-chip"><input type="checkbox" class="mix-leaf" value="${esc(key)}"><span>${esc(t)}</span><small>${mixLeafMap.get(key).length}</small></label>`;}).join('')}</div></div>`).join('')}
      </div></details>`;
@@ -128,8 +137,7 @@ function syncMixTree(){
  const keys=mixCurrent();
  for(const inp of root.querySelectorAll('.mix-leaf'))inp.checked=keys.has(inp.value);
  for(const g of root.querySelectorAll('.mix-group')){
-  const scope=g.closest(g.dataset.level==='volume'?'.mix-volume':g.dataset.level==='chapter'?'.mix-chapter':'.mix-section');
-  const leaves=[...scope.querySelectorAll('.mix-leaf')],selected=leaves.filter(x=>x.checked).length;
+  const leaves=mixGroupLeaves(g),selected=leaves.filter(x=>x.checked).length;
   g.checked=selected===leaves.length&&leaves.length>0;g.indeterminate=selected>0&&selected<leaves.length;
  }
  let n=0;const chapters=new Set(),sections=new Set();
@@ -141,8 +149,7 @@ function syncMixTree(){
 }
 function changeMixCheckbox(input){
  if(input.classList.contains('mix-group')){
-  const scope=input.closest(input.dataset.level==='volume'?'.mix-volume':input.dataset.level==='chapter'?'.mix-chapter':'.mix-section');
-  for(const child of scope.querySelectorAll('.mix-leaf'))child.checked=input.checked;
+  for(const child of mixGroupLeaves(input))child.checked=input.checked;
  }
  const selected=[...document.querySelectorAll('#mix-picker .mix-leaf:checked')].map(i=>i.value);
  saveMixSelection(selected);syncMixTree();
@@ -333,7 +340,7 @@ ${solution}
 <div class="card quiz-aside mobile-jump"><details><summary>题号跳转 · 本次正确率 ${m.rate}　<span class="mini muted">点击展开 ▾</span></summary>${statPanel}</details></div>
 </div><aside class="quiz-aside card"><div class="between"><strong>本次作答情况</strong><span class="pill">实时</span></div>${statPanel}</aside></div></div>`;}
 function renderLibrary(){const selected=selectedChapterSet();const groups=VOLUMES.map((v,vi)=>{const items=all.filter(q=>q.volume===v),chapters=chaptersFor(v);return `<details class="tree-folder" ${vi===0?'open':''}><summary><span>${esc(v)}</span><span class="pill">${items.length} 题 · ${chapters.length} 章</span></summary><div class="tree-inner"><div class="tree-line"><strong>该类别全部章节</strong><button class="btn small soft" data-action="start-scope" data-volume="${esc(v)}" data-chapter="all" data-type="all">抽题 →</button></div>
- ${chapters.map(ch=>{const types=TYPES.filter(t=>totalChapter(v,ch.name,t)),key=chapterKey(v,ch.name);return `<details class="chapter-folder"><summary><span>${esc(ch.name)}</span><span class="pill">${ch.count} 题</span></summary><div class="chapter-inner"><div class="tree-line"><label class="library-check"><input type="checkbox" class="library-chapter-check" value="${esc(key)}" ${selected.has(key)?'checked':''}> 加入多章节混合练习</label><button class="btn small soft" data-action="start-scope" data-volume="${esc(v)}" data-chapter="${esc(ch.name)}" data-type="all">本章抽题 →</button></div>${types.map(t=>`<div class="tree-line"><span>${esc(TYPE_NAMES[t])}<span class="mini muted"> ${totalChapter(v,ch.name,t)} 题</span></span><button class="btn small" data-action="start-scope" data-volume="${esc(v)}" data-chapter="${esc(ch.name)}" data-type="${esc(t)}">练习 →</button></div>`).join('')}</div></details>`;}).join('')}</div></details>`;}).join('');
+ ${chapters.map(ch=>{const types=TYPES.filter(t=>totalChapter(v,ch.name,t)),key=chapterKey(v,ch.name);return `<details class="chapter-folder"><summary><span class="chapter-label-with-types">${esc(ch.name)}<small class="chapter-subtypes">${types.map(t=>`${esc(t)} ${totalChapter(v,ch.name,t)}`).join(' · ')}</small></span><span class="pill">${ch.count} 题</span></summary><div class="chapter-inner"><div class="tree-line"><label class="library-check"><input type="checkbox" class="library-chapter-check" value="${esc(key)}" ${selected.has(key)?'checked':''}> 加入多章节混合练习</label><button class="btn small soft" data-action="start-scope" data-volume="${esc(v)}" data-chapter="${esc(ch.name)}" data-type="all">本章抽题 →</button></div>${types.map(t=>`<div class="tree-line"><span>${esc(TYPE_NAMES[t])}<span class="mini muted"> ${totalChapter(v,ch.name,t)} 题</span></span><button class="btn small" data-action="start-scope" data-volume="${esc(v)}" data-chapter="${esc(ch.name)}" data-type="${esc(t)}">练习 →</button></div>`).join('')}</div></details>`;}).join('')}</div></details>`;}).join('');
  return `<div class="content-stack">${titleHTML('神经病学题库目录','22 个教材章节 + 4 个汇总补充专题，支持折叠查找与混合练习')}
  <section class="card panel"><div class="between"><div><h2 style="margin:0 0 3px">多章节组合</h2><div data-selected-summary class="small muted">${selected.size?`已勾选 ${selected.size} 个章节，抽题时只选这些章节`:'暂未勾选章节：按当前类别抽取全部章节'}</div></div><button class="btn primary" data-action="library-to-start">前往组合练习 →</button></div></section>
  <section class="card panel"><div class="form-field"><label for="search-library">题干关键词搜索</label><input id="search-library" placeholder="搜索诊断、病名、症状、题干…" value="${esc(textFilter)}"></div><div id="search-results" class="question-list" style="margin-top:14px">${renderSearchMatches()}</div></section>

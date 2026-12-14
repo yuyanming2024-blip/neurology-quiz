@@ -127,3 +127,13 @@ html[data-theme=midnight] .ambient-backdrop .aurora-grain{opacity:.06}
 @media(max-width:760px){.ambient-backdrop .aurora-ribbon{filter:blur(20px);opacity:.48}.ambient-backdrop .aurora-streak{opacity:.3}.aurora-ribbon.ribbon-one{min-width:530px}.aurora-ribbon.ribbon-two{min-width:490px}.aurora-ribbon.ribbon-three{min-width:460px}}
 @media(prefers-reduced-motion:reduce){html[data-flowing=on] .ambient-backdrop *, .aurora-demo:before,.aurora-demo:after{animation:none!important;transition:none!important;will-change:auto!important}html[data-flowing=on] body{animation:none!important}}
 
+
+/* Chapter-type shortcuts: show a clear A1/A2/B1/A3-A4 outline directly under each chapter. */
+.mix-chapter-title,.chapter-label-with-types{display:block;min-width:0;flex:1;line-height:1.5}
+.mix-chapter-summary-types,.chapter-subtypes{display:block;font-size:.73rem;font-weight:550;color:var(--muted);letter-spacing:.015em;margin-top:3px;line-height:1.6}
+.mix-chapter-type-block{border:1px solid color-mix(in srgb,var(--accent),var(--line) 65%);background:var(--accent-pale);border-radius:12px;padding:11px;display:grid;gap:10px}
+.mix-type-block-title{font-size:.8rem;font-weight:720;color:var(--accent-dark);line-height:1.6}
+.mix-chapter-type-chip{background:var(--surface);font-size:.81rem}
+.mix-chapter-type-chip>span{white-space:normal}
+.mix-chapter-type-chip:has(input:checked){box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent),transparent 65%)}
+@media(max-width:760px){.mix-chapter>summary{align-items:center}.mix-chapter-summary-types{line-height:1.5}.mix-chapter-type-chip{max-width:100%}.mix-chapter-type-block{padding:9px}}

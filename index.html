@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="mist">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#5375c9">
+<meta name="robots" content="noindex,nofollow">
+<title>知学题库 · 神经病学</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="ambient-backdrop" aria-hidden="true"><span class="aurora-ribbon ribbon-one"></span><span class="aurora-ribbon ribbon-two"></span><span class="aurora-ribbon ribbon-three"></span><span class="aurora-streak"></span><span class="aurora-grain"></span></div>
+<div id="gate" class="gate">
+  <div class="gate-layout card">
+    <section class="gate-story"><div class="gate-mark"><span class="brand-glyph">知</span> 知学题库</div>
+      <div><div class="eyebrow" style="color:rgba(255,255,255,.74)">NEUROLOGY</div><h1>温故知新<br>以题为阶</h1><p>神经病学 · 多章节混合练习<br>按题型练习，记录每一次进步。</p></div>
+      <div class="gate-steps">循序练习　·　及时反馈　·　持续积累</div>
+    </section>
+    <section class="gate-form">
+      <div><div class="eyebrow">ACCESS CODE</div><h2>请输入访问密码</h2><p class="muted small">访问口令由管理员在 GitHub 的 password.txt 中维护。</p></div>
+      <form id="login-form" class="form-field"><label for="entry-password">访问密码</label><input id="entry-password" type="password" autocomplete="off" placeholder="输入密码" required minlength="1"><button id="login-button" class="btn primary wide" type="submit" style="margin-top:12px">验证并进入　→</button><div id="login-error" class="form-error" role="alert"></div></form>
+      <div id="gate-announcement" class="notice-box gate-notice"><strong>题库公告</strong><p id="gate-announcement-text">正在读取公告…</p></div>
+      <p class="small muted" id="gate-connection-status">正在读取 GitHub 配置文件…</p>
+    </section>
+  </div>
+</div>
+<div id="app" class="app-shell" hidden>
+  <header class="topbar">
+    <button class="btn ghost menu-button" data-action="toggle-menu" aria-label="打开菜单">☰</button>
+    <div class="brand"><span class="brand-icon">知</span><span>知学题库 <span class="muted mini">· 神经病学</span></span></div>
+    <div class="topbar-right"><span id="toolbar-live" class="top-chip">题库 3,535 题</span><button class="btn small ghost hide-sm" data-action="signout" title="退出当前访问">退出登录</button></div>
+  </header>
+  <div id="backdrop" class="drawer-backdrop" data-action="close-menu"></div>
+  <div class="layout"><aside id="sidebar" class="sidebar" aria-label="主要功能"></aside><main class="main-area" id="main-view" tabindex="-1"></main></div>
+  <nav id="mobile-tabs" class="mobile-tabs" aria-label="手机快捷导航"></nav>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script><script src="app.js"></script>
+</body></html>
