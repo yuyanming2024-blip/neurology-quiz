@@ -112,6 +112,131 @@ function mixGroupLeaves(input){
  const found=[...scope.querySelectorAll('.mix-leaf')];
  return level==='chapter-type'?found.filter(x=>x.value.endsWith('§'+input.dataset.type)):found;
 }
+
+/* Fast combination entry: choose types first, then chapters. All old fine-grained keys are preserved. */
+let quickTypes=new Set(['A1']),quickChapters=new Set(),quickSearch='';
+function quickChapterKey(volume,chapter){return volume+'§'+chapter;}
+function quickChapterCount(volume,chapter){
+ let count=0;
+ for(const s of mixSections){
+  if(s.volume!==volume||s.chapter!==chapter)continue;
+  for(const type of quickTypes)count+=(mixLeafMap.get(mixKey(volume,chapter,s.id,type))?.length||0);
+ }
+ return count;
+}
+function quickKeySet(allChapters){
+ if(!quickTypes.size)return [];
+ const scope=allChapters?new Set(bank.chapters.map(c=>quickChapterKey(c.volume,c.name))):quickChapters;
+ return mixAllKeys.filter(key=>{
+  const p=key.split('§');
+  return scope.has(quickChapterKey(p[0],p[1]))&&quickTypes.has(p[3]);
+ });
+}
+function quickPickerHTML(){
+ const typeChips=TYPES.map(type=>{
+  const n=all.reduce((s,q)=>s+(q.type===type?1:0),0);
+  if(!n)return '';
+  return `<label class="quick-type-chip"><input class="quick-type" type="checkbox" data-type="${esc(type)}" ${quickTypes.has(type)?'checked':''}><span>${esc(type)}</span><small>${nd(n)}</small></label>`;
+ }).join('');
+ const volumes=VOLUMES.map((volume,vi)=>{
+  const chapters=chaptersFor(volume);
+  return `<details class="quick-volume" ${vi===0?'open':''} data-volume="${esc(volume)}">
+   <summary><strong>${esc(volume)}</strong><span class="quick-volume-meta">${chapters.length} 章</span></summary>
+   <div class="quick-volume-body">
+    <label class="quick-category-row"><input type="checkbox" class="quick-category" data-volume="${esc(volume)}"><span>选择本类符合条件的章节</span></label>
+    ${chapters.map(ch=>{
+     const key=quickChapterKey(volume,ch.name);
+     return `<label class="quick-chapter-row" data-search="${esc((volume+' '+ch.name).toLowerCase())}" data-volume="${esc(volume)}" data-chapter="${esc(ch.name)}">
+      <input class="quick-chapter" type="checkbox" value="${esc(key)}" ${quickChapters.has(key)?'checked':''}>
+      <span class="quick-chapter-name">${esc(ch.name)}</span><small class="quick-chapter-count"></small>
+     </label>`;
+    }).join('')}
+   </div>
+  </details>`;
+ }).join('');
+ return `<section class="quick-picker" id="quick-picker" aria-label="先选择题型，再选择章节">
+  <div class="quick-heading"><div><strong>⚡ 题型快捷选章</strong><p>先选题型，再圈定章节；不必逐个展开所有小节。</p></div><span class="quick-mark">快捷组合</span></div>
+  <div class="quick-step-label"><b>① 题型</b><span>支持单选或多选</span></div>
+  <div class="quick-types">${typeChips}</div>
+  <div class="quick-step-label"><b>② 章节</b><span>支持跨类别多选、搜索与整类全选</span></div>
+  <div class="quick-toolbar"><input type="search" id="quick-search" placeholder="搜索章节（如：脑血管、肝炎）" value="${esc(quickSearch)}" aria-label="快捷筛选章节">
+   <button class="btn small" type="button" data-action="quick-chapters-all">勾选匹配章节</button>
+   <button class="btn small" type="button" data-action="quick-chapters-none">清空章节</button>
+  </div>
+  <div class="quick-chapter-scroll">${volumes}</div>
+  <div class="quick-result"><div id="quick-preview" aria-live="polite"></div><div id="quick-applied" class="small muted"></div></div>
+  <div class="quick-actions">
+   <button type="button" class="btn small soft" data-action="quick-apply-all">全库选中题型</button>
+   <button type="button" class="btn small primary" data-action="quick-apply-replace">按勾选章节替换范围</button>
+   <button type="button" class="btn small" data-action="quick-apply-add">追加到现有组合</button>
+  </div>
+  <p class="quick-footnote">完成选择后点击应用，下方的精细筛选会自动同步；仍可继续逐小节调整。<strong>“替换”会取消之前选中的其他条件。</strong></p>
+ </section>`;
+}
+function quickUpdateUI(){
+ const root=$('#quick-picker');if(!root)return;
+ const term=quickSearch.trim().toLowerCase();
+ for(const type of root.querySelectorAll('.quick-type'))type.checked=quickTypes.has(type.dataset.type);
+ let shown=0;
+ for(const v of root.querySelectorAll('.quick-volume')){
+  let n=0;
+  const volume=v.dataset.volume;
+  for(const row of v.querySelectorAll('.quick-chapter-row')){
+   const count=quickChapterCount(volume,row.dataset.chapter);
+   const match=count>0&&(!term||row.dataset.search.includes(term));
+   row.hidden=!match;
+   row.querySelector('.quick-chapter-count').textContent=`${nd(count)} 题`;
+   row.querySelector('.quick-chapter').checked=quickChapters.has(quickChapterKey(volume,row.dataset.chapter));
+   if(match){n++;shown++;}
+  }
+  v.hidden=!n;
+  if(term&&n)v.open=true;
+  const visible=[...v.querySelectorAll('.quick-chapter-row:not([hidden]) .quick-chapter')];
+  const checked=visible.filter(x=>x.checked).length;
+  const group=v.querySelector('.quick-category');
+  if(group){group.checked=visible.length>0&&checked===visible.length;group.indeterminate=checked>0&&checked<visible.length;}
+  const meta=v.querySelector('.quick-volume-meta');if(meta)meta.textContent=`${n} 章可选`;
+ }
+ const matching=quickKeySet(false),qty=matching.reduce((n,key)=>n+(mixLeafMap.get(key)?.length||0),0);
+ const chosen=[...quickChapters].filter(key=>{const [v,...a]=key.split('§');return quickChapterCount(v,a.join('§'))>0;});
+ const preview=$('#quick-preview');
+ if(preview)preview.textContent=`已选 ${quickTypes.size} 种题型 · ${chosen.length} 章 · 预计 ${nd(qty)} 题（当前可见 ${shown} 章）`;
+ const applied=$('#quick-applied');if(applied)applied.textContent=`当前已应用范围：${nd(mixSelectedCount())} 题`;
+ const all=root.querySelector('[data-action="quick-apply-all"]');if(all)all.disabled=!quickTypes.size;
+ const replace=root.querySelector('[data-action="quick-apply-replace"]');if(replace)replace.disabled=!matching.length;
+ const add=root.querySelector('[data-action="quick-apply-add"]');if(add){
+  add.disabled=!matching.length||mixCurrent().size===mixAllKeys.length;
+  add.title=mixCurrent().size===mixAllKeys.length?'当前范围为全库，请先使用“替换范围”缩小选择，之后再追加':'';
+ }
+}
+function quickChangeInput(input){
+ if(input.classList.contains('quick-type')){
+  if(input.checked)quickTypes.add(input.dataset.type);else quickTypes.delete(input.dataset.type);
+ }else if(input.classList.contains('quick-chapter')){
+  if(input.checked)quickChapters.add(input.value);else quickChapters.delete(input.value);
+ }else if(input.classList.contains('quick-category')){
+  const root=input.closest('.quick-volume');
+  for(const el of root.querySelectorAll('.quick-chapter-row:not([hidden]) .quick-chapter')){
+   if(input.checked)quickChapters.add(el.value);else quickChapters.delete(el.value);
+  }
+ }
+ quickUpdateUI();
+}
+function quickChapterBulk(mode){
+ if(mode==='none')quickChapters.clear();
+ else for(const el of document.querySelectorAll('#quick-picker .quick-chapter-row:not([hidden]) .quick-chapter'))quickChapters.add(el.value);
+ quickUpdateUI();
+}
+function quickApply(mode){
+ if(!quickTypes.size){toast('请先选择一种或多种题型');return;}
+ const picked=quickKeySet(mode==='all');
+ if(!picked.length){toast('当前章节没有符合所选题型的题目，请换个章节或题型');return;}
+ if(mode==='add'&&mixCurrent().size===mixAllKeys.length){toast('当前为全库范围，请先使用“替换范围”，再追加其他条件');return;}
+ const combined=mode==='add'?[...new Set([...mixCurrent(),...picked])]:picked;
+ saveMixSelection(combined);syncMixTree();
+ toast(`已应用：${nd(mixSelectedCount())} 题，${mode==='add'?'已加入原有范围':'已更新抽题范围'}`);
+}
+
 function mixPickerHTML(){
  const volumes=VOLUMES.map((v,vi)=>{
   const chapters=chaptersFor(v);
@@ -146,6 +271,7 @@ function syncMixTree(){
  $('#mix-total').textContent=`可抽 ${nd(n)} 道题`;
  const submit=$('#mix-submit');if(submit)submit.disabled=!n;
  filterMixChapters(mixSearch);
+ quickUpdateUI();
 }
 function changeMixCheckbox(input){
  if(input.classList.contains('mix-group')){
@@ -209,7 +335,7 @@ function chapterPickerHTML(volume='all'){
 }
 function renderStart(pref={}){return `<div class="content-stack">${titleHTML('开始刷题','跨类别、跨章节、跨小节组合题型；每个小节可选不同题型')}
 <section class="card panel"><form id="start-form"><div class="form-grid">
-<div class="form-field full">${mixPickerHTML()}</div>
+<div class="form-field full">${quickPickerHTML()}${mixPickerHTML()}</div>
 <div class="form-field"><label for="scope-source">题目来源</label><select id="scope-source" name="source"><option value="all">全部题目</option><option value="wrong">当前错题（上次做错）</option><option value="ever-wrong">历史曾错（累计错 ≥ 1 次）</option><option value="favorites">我的收藏</option><option value="review">到期复习</option></select></div>
 <div class="form-field"><label for="scope-count">抽题数量</label><select id="scope-count" name="count"><option value="10">10 题</option><option value="20">20 题</option><option value="30" selected>30 题</option><option value="50">50 题</option><option value="100">100 题</option><option value="all">全部符合条件</option></select></div>
 <div class="form-field"><label for="scope-mode">练习模式</label><select id="scope-mode" name="mode"><option value="rapid">⚡ 极速刷题（答对自动下一题）</option><option value="practice">普通练习（逐题看结果）</option><option value="exam">模拟考试（交卷后统一看结果）</option><option value="study">背题模式（显示参考答案）</option></select></div>
@@ -469,6 +595,7 @@ function signout(){
  toast('已退出，学习记录仍保存在当前浏览器');
 }
 function actionClick(ev){const btn=ev.target.closest('[data-action]');if(!btn||btn.disabled)return;const name=btn.dataset.action;
+if(name==='quick-chapters-all')return quickChapterBulk('all');if(name==='quick-chapters-none')return quickChapterBulk('none');if(name==='quick-apply-all')return quickApply('all');if(name==='quick-apply-replace')return quickApply('replace');if(name==='quick-apply-add')return quickApply('add');
 if(name==='toggle-menu')return toggleMenu();if(name==='close-menu')return closeMenu();if(name==='view')return setView(btn.dataset.view);if(name==='signout')return signout();
 if(name==='show-report'){const s=session();if(s&&s.submitted){s.reviewing=false;persist();setView('quiz');}return;}if(name==='review-paper'){const s=session();if(s&&s.submitted){s.reviewing=true;persist();render();}return;}if(name==='retake-wrong')return retakeFromSession(false);if(name==='retake-all')return retakeFromSession(true);
 if(name==='choice')return chooseAnswer(btn.dataset.original);if(name==='prev')return move(-1);if(name==='next')return move(1);if(name==='jump')return jumpTo(Number(btn.dataset.index));if(name==='reset-one')return resetOne();if(name==='favorite')return toggleFavorite();if(name==='reveal')return revealAnswer();if(name==='submit-multi')return submitMulti();if(name==='self-mark-good')return markSubject(true);if(name==='self-mark-bad')return markSubject(false);if(name==='finish-exam')return submitExam();
@@ -485,8 +612,8 @@ if(name==='backup-export')return exportBackup();
 function keyboard(ev){if($('#app').hidden||currentTab!=='quiz'||ev.ctrlKey||ev.metaKey||ev.altKey)return;if(/input|textarea|select/i.test(document.activeElement?.tagName||''))return;const s=session(),q=qCurrent();if(!s||!q)return;if(ev.key.toLowerCase()==='r'){ev.preventDefault();resetOne();}else if(ev.key==='ArrowLeft'){ev.preventDefault();move(-1);}else if(ev.key==='ArrowRight'){ev.preventDefault();move(1);}else if(ev.key.toLowerCase()==='f'){ev.preventDefault();toggleFavorite();}else if(/^[1-5]$/.test(ev.key)&&q.options.length){const idx=Number(ev.key)-1,orig=displayOrders(q,s)[idx];if(orig!==undefined)chooseAnswer(letter(orig));}}
 async function boot(){document.addEventListener('click',actionClick);$('#login-form').addEventListener('submit',doLogin);document.addEventListener('keydown',keyboard);
  document.addEventListener('submit',ev=>{if(ev.target.id==='start-form'){ev.preventDefault();startFromForm(ev.target);}});
- document.addEventListener('input',ev=>{if(ev.target.id==='mix-search'){filterMixChapters(ev.target.value);}else if(ev.target.id==='search-library'){textFilter=ev.target.value;const out=$('#search-results');if(out)out.innerHTML=renderSearchMatches();}else if(ev.target.id==='chapter-filter'){filterChapterRows(ev.target.value);}else if(['custom-hue','custom-saturation','custom-lightness','custom-speed'].includes(ev.target.id)){setCustomFromInput(ev.target);}else if(ev.target.dataset.action==='save-note'){state.notes[ev.target.dataset.qid]=ev.target.value;persist();}});
- document.addEventListener('change',ev=>{if(ev.target.classList?.contains('mix-group')||ev.target.classList?.contains('mix-leaf')){changeMixCheckbox(ev.target);return;}
+ document.addEventListener('input',ev=>{if(ev.target.id==='quick-search'){quickSearch=ev.target.value;quickUpdateUI();}else if(ev.target.id==='mix-search'){filterMixChapters(ev.target.value);}else if(ev.target.id==='search-library'){textFilter=ev.target.value;const out=$('#search-results');if(out)out.innerHTML=renderSearchMatches();}else if(ev.target.id==='chapter-filter'){filterChapterRows(ev.target.value);}else if(['custom-hue','custom-saturation','custom-lightness','custom-speed'].includes(ev.target.id)){setCustomFromInput(ev.target);}else if(ev.target.dataset.action==='save-note'){state.notes[ev.target.dataset.qid]=ev.target.value;persist();}});
+ document.addEventListener('change',ev=>{if(ev.target.matches?.('.quick-type,.quick-chapter,.quick-category')){quickChangeInput(ev.target);return;}if(ev.target.classList?.contains('mix-group')||ev.target.classList?.contains('mix-leaf')){changeMixCheckbox(ev.target);return;}
 if(ev.target.name==='chapter-ids'||ev.target.classList?.contains('library-chapter-check')){const key=ev.target.value;const s=selectedChapterSet();ev.target.checked?s.add(key):s.delete(key);setChapterSelection([...s]);}if(ev.target.id==='pref-flowing'){state.flowing=ev.target.checked;applyTheme();persist();}if(ev.target.id==='backup-import'){importBackup(ev.target.files?.[0]);ev.target.value='';}if(ev.target.id==='pref-shuffle'){state.shuffle=ev.target.checked;persist();}if(ev.target.id==='pref-autonext'){state.autoNext=ev.target.checked;persist();}});
  window.addEventListener('pagehide',persist);window.addEventListener('beforeunload',persist);
  await verifyAndLoad();
